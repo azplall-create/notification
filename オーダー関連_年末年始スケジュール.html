@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>年末年始 休業スケジュール (2024-2025)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #f9fafb; 
+        }
+        .timeline-grid {
+            display: grid;
+            grid-template-columns: 100px repeat(14, minmax(50px, 1fr)); 
+            gap: 2px;
+        }
+        .timeline-header {
+            /* 回転・縦書きの設定を削除し、通常の表示に戻しました */
+            white-space: nowrap;
+            padding: 8px 4px;
+            font-size: 0.75rem;
+            text-align: center;
+            height: 40px; /* セルの高さを固定して調整 */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .timeline-cell {
+            transition: all 0.2s ease-in-out;
+            height: 40px; /* ヘッダーとセルの高さを揃える */
+        }
+        .timeline-cell.holiday {
+            background-color: #fecaca; 
+            border-left: 2px solid #ef4444;
+        }
+        .timeline-cell.holiday-start {
+            border-left: 2px solid #ef4444;
+        }
+        .timeline-cell.holiday-end {
+            border-right: 2px solid #ef4444;
+        }
+        .timeline-cell.work {
+            background-color: #d1fae5; 
+        }
+        .timeline-cell.highlight-deadline {
+            background-color: #fde68a; 
+            border: 2px solid #f59e0b;
+            animation: pulse-border 1.5s infinite;
+        }
+        .company-row:hover .timeline-cell:not(.holiday) {
+            background-color: #e0f2fe;
+        }
+        .company-row:hover .timeline-cell.holiday {
+            background-color: #fca5a5;
+        }
+        .details-panel {
+            display: none;
+            background-color: white;
+            border: 1px solid #e5e7eb;
+        }
+        .details-panel.active {
+            display: block;
+        }
+        @keyframes pulse-border {
+            0%, 100% { border-color: #f59e0b; }
+            50% { border-color: #fcd34d; }
+        }
+        @media (max-width: 768px) {
+            .timeline-grid {
+                grid-template-columns: 80px repeat(14, minmax(30px, 1fr));
+                gap: 1px;
+            }
+            .timeline-header {
+                font-size: 0.65rem;
+                padding: 4px 2px;
+                height: 40px; 
+            }
+            .company-label {
+                font-size: 0.8rem;
+                height: 40px; /* セルの高さを揃える */
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+            }
+            .timeline-cell {
+                height: 40px; 
+            }
+        }
+    </style>
+</head>
+<body class="antialiased text-gray-800">
+
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: 
+        1. タイトルと概要: SPAの目的を明確化。
+        2. 重要事項（締切）ハイライト: ユーザーが即座に行動すべき情報（ドルマンの締切、LFCの最終出荷）をカード形式で提示。
+        3. インタラクティブ・タイムライン: SPAの核。各社（Y軸）と日付（X軸）でグリッドを構成。営業日と休業日を色分けし、期間を視覚的に比較可能にする（ガントチャート風）。
+        4. 詳細情報パネル: JSで制御。会社名をクリックすると、その会社の特記事項（休業期間、締切詳細）を表示するパネル。
+        この構造は、静的なレポート（単なるリスト）とは異なり、ユーザーが「比較したい」「詳細を知りたい」というタスクを即座に実行できるように設計されている。
+    -->
+    <!-- Visualization & Content Choices: 
+        1. 情報: 各社の休業期間 (例: 12/30-1/4)。
+           ゴール: 比較 (Compare), 整理 (Organize)。
+           選択: HTML/Tailwind製タイムライン（ガントチャート風）。
+           理由: このデータ（日付範囲）にはChart.js（棒グラフ、円グラフ）は不適切。期間の開始、終了、重複を視覚的に比較するには、時系列のタイムラインが最適。
+        2. 情報: 重要な締切日 (ドルマン 12/26, LFC 1/22)。
+           ゴール: 通知 (Inform)。
+           選択: HTML/Tailwind製ハイライトカード。
+           理由: タイムライン内で示すよりも、外に切り出して強調する方がユーザーの注意を引きやすいため。
+        3. インタラクション: 会社名クリックで詳細表示。
+           ゴール: 詳細な探索 (Explore)。
+           選択: Vanilla JSによるDOM操作 (show/hide)。
+           理由: ページ遷移なしで必要なコンテキスト（特記事項）を提供するため。
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+
+        <header class="mb-6 md:mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-900 mb-2">年末年始 休業スケジュール (2024-2025)</h1>
+            <!-- ここを変更しました -->
+            <p class="text-lg text-gray-600">オーダー関連 年末年始スケジュールです。</p>
+        </header>
+
+        <section id="key-info" class="mb-6 md:mb-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4">重要事項 (締切日)</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-800 p-5 rounded-r-lg shadow-md">
+                    <h3 class="font-bold text-lg mb-1">ドルマン: 最終出荷締切</h3>
+                    <p class="text-xl"><strong>12月26日 (木) 午前中まで</strong></p>
+                    <p class="text-sm mt-1">上記日時までのご注文が年内最終出荷となります。</p>
+                </div>
+                <div class="bg-blue-100 border-l-4 border-blue-500 text-blue-800 p-5 rounded-r-lg shadow-md">
+                    <h3 class="font-bold text-lg mb-1">LFC: 最終出荷日</h3>
+                    <p class="text-xl"><strong>1月22日 (水)</strong></p>
+                    <p class="text-sm mt-1">休業期間は1/4までですが、最終出荷は1/22となります。</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="timeline-section" class="bg-white p-4 md:p-6 rounded-lg shadow-lg overflow-x-auto">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4">インタラクティブ・タイムライン</h2>
+            <p class="text-gray-600 mb-5">会社名をクリックすると、詳細な休業情報が表示されます。日付をクリック（またはホバー）でその日のステータスを確認できます。</p>
+            
+            <div id="schedule-timeline" class="timeline-grid pb-2">
+                <!-- ヘッダー (日付) -->
+                <div class="sticky left-0 z-10 bg-white"></div> 
+                <div class="timeline-header bg-gray-100 rounded-t-lg">12/25<br>水</div>
+                <div class="timeline-header bg-gray-100 rounded-t-lg highlight-deadline">12/26<br>木</div>
+                <div class="timeline-header bg-gray-100 rounded-t-lg">12/27<br>金</div>
+                <div class="timeline-header bg-gray-100 rounded-t-lg">12/28<br>土</div>
+                <div class="timeline-header bg-gray-100 rounded-t-lg">12/29<br>日</div>
+                <div class="timeline-header bg-gray-100 rounded-t-lg">12/30<br>月</div>
+                <div class="timeline-header bg-gray-100 rounded-t-lg">12/31<br>火</div>
+                <div class="timeline-header bg-gray-100 rounded-t-lg">1/1<br>水</div>
+                <div class="timeline-header bg-gray-100 rounded-t-lg">1/2<br>木</div>
+                <div class="timeline-header bg-gray-100 rounded-t-lg">1/3<br>金</div>
+                <div class="timeline-header bg-gray-100 rounded-t-lg">1/4<br>土</div>
+                <div class="timeline-header bg-gray-100 rounded-t-lg">1/5<br>日</div>
+                <div class="timeline-header bg-gray-100 rounded-t-lg">1/6<br>月</div>
+                <div class="timeline-header bg-gray-100 rounded-t-lg">1/7<br>火</div>
+
+                <!-- シチジョウ -->
+                <div class="company-label sticky left-0 z-10 bg-white font-semibold p-2 text-right border-b border-gray-200 cursor-pointer" data-target="details-shichijo">シチジョウ</div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2024-12-25"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2024-12-26"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2024-12-27"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2024-12-28"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2024-12-29"></div>
+                <div class="company-row timeline-cell holiday holiday-start p-2 border-b border-gray-200" data-date="2024-12-30"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2024-12-31"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2025-01-01"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2025-01-02"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2025-01-03"></div>
+                <div class="company-row timeline-cell holiday holiday-end p-2 border-b border-gray-200" data-date="2025-01-04"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2025-01-05"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2025-01-06"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2025-01-07"></div>
+                
+                <!-- LFC -->
+                <div class="company-label sticky left-0 z-10 bg-white font-semibold p-2 text-right border-b border-gray-200 cursor-pointer" data-target="details-lfc">LFC</div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2024-12-25"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2024-12-26"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2024-12-27"></div>
+                <div class="company-row timeline-cell holiday holiday-start p-2 border-b border-gray-200" data-date="2024-12-28"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2024-12-29"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2024-12-30"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2024-12-31"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2025-01-01"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2025-01-02"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2025-01-03"></div>
+                <div class="company-row timeline-cell holiday holiday-end p-2 border-b border-gray-200" data-date="2025-01-04"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2025-01-05"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2025-01-06"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2025-01-07"></div>
+
+                <!-- ドルマン -->
+                <div class="company-label sticky left-0 z-10 bg-white font-semibold p-2 text-right border-b border-gray-200 cursor-pointer" data-target="details-dolman">ドルマン</div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2024-12-25"></div>
+                <div class="company-row timeline-cell work highlight-deadline p-2 border-b border-gray-200" data-date="2024-12-26"></div>
+                <div class="company-row timeline-cell holiday holiday-start p-2 border-b border-gray-200" data-date="2024-12-27"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2024-12-28"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2024-12-29"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2024-12-30"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2024-12-31"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2025-01-01"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2025-01-02"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2025-01-03"></div>
+                <div class="company-row timeline-cell holiday holiday-end p-2 border-b border-gray-200" data-date="2025-01-04"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2025-01-05"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2025-01-06"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2025-01-07"></div>
+
+                <!-- タグチ -->
+                <div class="company-label sticky left-0 z-10 bg-white font-semibold p-2 text-right border-b border-gray-200 cursor-pointer" data-target="details-taguchi">タグチ</div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2024-12-25"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2024-12-26"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2024-12-27"></div>
+                <div class="company-row timeline-cell holiday holiday-start p-2 border-b border-gray-200" data-date="2024-12-28"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2024-12-29"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2024-12-30"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2024-12-31"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2025-01-01"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2025-01-02"></div>
+                <div class="company-row timeline-cell holiday p-2 border-b border-gray-200" data-date="2025-01-03"></div>
+                <div class="company-row timeline-cell holiday holiday-end p-2 border-b border-gray-200" data-date="2025-01-04"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2025-01-05"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2025-01-06"></div>
+                <div class="company-row timeline-cell work p-2 border-b border-gray-200" data-date="2025-01-07"></div>
+
+            </div>
+
+            <div class="mt-4 p-4 rounded-lg bg-gray-50 border border-gray-200" id="details-container">
+                <p id="details-placeholder" class="text-gray-500">会社名をクリックして詳細を表示します。</p>
+                <div id="details-shichijo" class="details-panel">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-2">シチジョウ</h3>
+                    <p class="text-lg"><strong>休業期間: 12月30日 (月) 〜 1月4日 (土)</strong></p>
+                </div>
+                <div id="details-lfc" class="details-panel">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-2">LFC</h3>
+                    <p class="text-lg"><strong>休業期間: 12月28日 (土) 〜 1月4日 (土)</strong></p>
+                    <p class="text-blue-700 mt-2"><strong>特記事項: 最終出荷日は 1月22日 (水) です。</strong></p>
+                </div>
+                <div id="details-dolman" class="details-panel">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-2">ドルマン</h3>
+                    <p class="text-lg"><strong>休業期間: 12月27日 (金) 〜 1月4日 (土)</strong></p>
+                    <p class="text-yellow-700 mt-2"><strong>特記事項: 最終出荷締切は 12月26日 (木) 午前中です。</strong></p>
+                </div>
+                <div id="details-taguchi" class="details-panel">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-2">タグチ</h3>
+                    <p class="text-lg"><strong>休業期間: 12月28日 (土) 〜 1月4日 (土)</strong></p>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const labels = document.querySelectorAll('.company-label');
+            const panels = document.querySelectorAll('.details-panel');
+            const placeholder = document.getElementById('details-placeholder');
+
+            labels.forEach(label => {
+                label.addEventListener('click', () => {
+                    const targetId = label.getAttribute('data-target');
+                    const targetPanel = document.getElementById(targetId);
+
+                    
+                    placeholder.style.display = 'none';
+
+                    
+                    panels.forEach(panel => {
+                        if (panel.id === targetId) {
+                            panel.classList.toggle('active');
+                        } else {
+                            panel.classList.remove('active');
+                        }
+                    });
+
+                    
+                    labels.forEach(l => {
+                        if (l === label && targetPanel.classList.contains('active')) {
+                            l.classList.add('bg-blue-100', 'font-bold');
+                        } else {
+                            l.classList.remove('bg-blue-100', 'font-bold');
+                        }
+                    });
+
+                    
+                    let anyActive = false;
+                    panels.forEach(panel => {
+                        if (panel.classList.contains('active')) {
+                            anyActive = true;
+                        }
+                    });
+
+                    if (!anyActive) {
+                        placeholder.style.display = 'block';
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
